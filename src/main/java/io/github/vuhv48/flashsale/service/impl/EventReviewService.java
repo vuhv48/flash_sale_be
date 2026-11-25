@@ -26,6 +26,8 @@ public class EventReviewService {
 	private final EventQueryService eventQueryService;
 	private final EventNotifier eventNotifier;
 	private final EventCancellationWriter cancellationWriter;
+	private final WaitingRoom waitingRoom;
+	private final InventoryStock inventoryStock;
 
 	public EventReviewService(
 			EventRepository eventRepository,
@@ -35,7 +37,9 @@ public class EventReviewService {
 			EventCache eventCache,
 			EventQueryService eventQueryService,
 			EventNotifier eventNotifier,
-			EventCancellationWriter cancellationWriter
+			EventCancellationWriter cancellationWriter,
+			WaitingRoom waitingRoom,
+			InventoryStock inventoryStock
 	) {
 		this.eventRepository = eventRepository;
 		this.ticketTypeRepository = ticketTypeRepository;
@@ -45,6 +49,8 @@ public class EventReviewService {
 		this.eventQueryService = eventQueryService;
 		this.eventNotifier = eventNotifier;
 		this.cancellationWriter = cancellationWriter;
+		this.waitingRoom = waitingRoom;
+		this.inventoryStock = inventoryStock;
 	}
 
 	@Transactional
@@ -130,6 +136,8 @@ public class EventReviewService {
 		flowRecorder.move(event, EventStatus.CANCELLED, "CANCEL", actorId, actorName, request.reason());
 
 		cancellationWriter.releaseHolds(eventId, actorName);
+		waitingRoom.clearEvent(eventId);
+		cancellationWriter.republishInventory(eventId, inventoryStock);
 		List<EventCancellationWriter.OrderRow> orders = cancellationWriter.activeOrders(eventId);
 		UUID cancelledStep = flowCatalog.stepId(FlowCatalog.ORDER_LIFECYCLE, "CANCELLED");
 		UUID refundingStep = flowCatalog.stepId(FlowCatalog.ORDER_LIFECYCLE, "REFUNDING");

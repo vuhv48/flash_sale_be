@@ -26,6 +26,9 @@ spring:
       timeout: 2s
 
 app:
+  captcha:
+    verify-url: ${CAPTCHA_VERIFY_URL:https://www.google.com/recaptcha/api/siteverify}
+    secret: ${CAPTCHA_SECRET:}
   mail:
     from: ${MAIL_FROM:}
     admin-notification-address: ${ADMIN_NOTIFICATION_EMAIL:}

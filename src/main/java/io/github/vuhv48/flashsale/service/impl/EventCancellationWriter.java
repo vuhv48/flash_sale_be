@@ -21,17 +21,45 @@ public class EventCancellationWriter {
 
 	public int releaseHolds(UUID eventId, String actorName) {
 		return entityManager.createNativeQuery("""
-				UPDATE reservations
-				SET status = 'CANCELLED',
-				    released_at = now(),
-				    release_reason = 'EVENT_CANCELLED',
+				WITH released AS (
+				    UPDATE reservations
+				    SET status = 'CANCELLED',
+				        released_at = now(),
+				        release_reason = 'EVENT_CANCELLED',
+				        updated_at = now(),
+				        updated_by = :actor
+				    WHERE event_id = :eventId AND status = 'HELD' AND is_deleted = false
+				    RETURNING ticket_type_id, quantity
+				), sums AS (
+				    SELECT ticket_type_id, SUM(quantity)::int AS qty
+				    FROM released
+				    GROUP BY ticket_type_id
+				)
+				UPDATE ticket_types t
+				SET held_quantity = t.held_quantity - sums.qty,
 				    updated_at = now(),
 				    updated_by = :actor
-				WHERE event_id = :eventId AND status = 'HELD' AND is_deleted = false
+				FROM sums
+				WHERE t.id = sums.ticket_type_id
 				""")
 				.setParameter("eventId", eventId)
 				.setParameter("actor", actorName)
 				.executeUpdate();
+	}
+
+	public void republishInventory(UUID eventId, InventoryStock stock) {
+		@SuppressWarnings("unchecked")
+		List<Object[]> rows = entityManager.createNativeQuery("""
+				SELECT id, total_quantity - held_quantity - sold_quantity
+				FROM ticket_types
+				WHERE event_id = :eventId AND is_deleted = false
+				""")
+				.setParameter("eventId", eventId)
+				.getResultList();
+		for (Object[] row : rows) {
+			UUID id = row[0] instanceof UUID uuid ? uuid : UUID.fromString(row[0].toString());
+			stock.publish(id, ((Number) row[1]).intValue());
+		}
 	}
 
 	@SuppressWarnings("unchecked")

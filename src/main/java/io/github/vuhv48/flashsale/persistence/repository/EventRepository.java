@@ -41,4 +41,7 @@ public interface EventRepository extends JpaRepository<EventEntity, UUID>, JpaSp
 			)
 			""")
 	List<UUID> findDueIds(@Param("now") Instant now, @Param("resumeBefore") Instant resumeBefore);
+
+	@Query("select e.id from EventEntity e where e.isDeleted = false and e.status = 'ON_SALE'")
+	List<UUID> findOnSaleIds();
 }
